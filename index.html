@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi TBC Puskesmas Sokan - Sistem Pencatatan Pasien TBC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (xlsx) for Excel Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printArea, #printArea * {
+                visibility: visible;
+            }
+            #printArea {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 min-h-screen">
+
+    <!-- HALAMAN LOGIN -->
+    <div id="loginSection" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900 bg-opacity-80 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8 border border-slate-200">
+            <div class="text-center mb-6">
+                <div class="inline-flex p-3 bg-teal-100 text-teal-700 rounded-full mb-3">
+                    <i data-lucide="shield-check" class="w-10 h-10"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">Login Petugas</h2>
+                <p class="text-xs text-slate-500 mt-1">Aplikasi Pencatatan TBC Puskesmas Sokan</p>
+            </div>
+
+            <!-- Pesan Error Login -->
+            <div id="loginError" class="hidden mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-600 text-xs rounded-lg flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                <span>Username atau Password salah!</span>
+            </div>
+
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+                    <div class="relative">
+                        <input type="text" id="loginUsername" required placeholder="Masukkan Username" class="w-full text-sm p-2.5 pl-9 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                    <div class="relative">
+                        <input type="password" id="loginPassword" required placeholder="Masukkan Password" class="w-full text-sm p-2.5 pl-9 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2.5 rounded-lg shadow-md transition text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Sistem
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- HALAMAN UTAMA APLIKASI (DISAMBUNGKAN DENGAN LOGIN) -->
+    <div id="appSection" class="hidden">
+        <!-- Top Navbar -->
+        <header class="bg-teal-700 text-white shadow-md no-print">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+                <div class="flex items-center space-x-3">
+                    <i data-lucide="activity" class="w-8 h-8 text-amber-300"></i>
+                    <div>
+                        <!-- Jam dan Tanggal di Kiri Atas -->
+                        <div id="liveClock" class="text-xs text-amber-300 font-mono font-semibold"></div>
+                        <h1 class="text-lg font-bold leading-tight">Aplikasi TBC Puskesmas Sokan</h1>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <!-- Button Ekspor Laporan Bulanan Excel -->
+                    <button onclick="exportMonthlyReport()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow flex items-center gap-2 transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Ekspor Laporan Excel (.xlsx)
+                    </button>
+                    <!-- Button Logout -->
+                    <button onclick="logout()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow flex items-center gap-1 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i> Keluar
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="max-w-7xl mx-auto px-4 py-6 space-y-6 no-print">
+
+            <!-- DASHBOARD RINGKASAN -->
+            <section>
+                <h2 class="text-lg font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 text-teal-600"></i> Dashboard Utama
+                </h2>
+                
+                <!-- Cards Ringkasan -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+                    <!-- KARTU TERDUGA TBC BARU -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-indigo-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">Terduga TBC (Suspek)</p>
+                            <h3 class="text-3xl font-bold text-indigo-600 mt-1" id="statTerduga">0</h3>
+                        </div>
+                        <div class="p-3 bg-indigo-50 text-indigo-600 rounded-lg"><i data-lucide="search"></i></div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">Total Pasien TB</p>
+                            <h3 class="text-3xl font-bold text-slate-800 mt-1" id="statTotal">0</h3>
+                        </div>
+                        <div class="p-3 bg-blue-50 text-blue-600 rounded-lg"><i data-lucide="users"></i></div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">Dalam Pengobatan</p>
+                            <h3 class="text-3xl font-bold text-amber-600 mt-1" id="statAktif">0</h3>
+                        </div>
+                        <div class="p-3 bg-amber-50 text-amber-600 rounded-lg"><i data-lucide="pill"></i></div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">Sembuh / Lengkap</p>
+                            <h3 class="text-3xl font-bold text-emerald-600 mt-1" id="statSembuh">0</h3>
+                        </div>
+                        <div class="p-3 bg-emerald-50 text-emerald-600 rounded-lg"><i data-lucide="check-circle-2"></i></div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-[11px] font-semibold text-slate-500 uppercase">Putus Obat</p>
+                            <h3 class="text-3xl font-bold text-rose-600 mt-1" id="statPutus">0</h3>
+                        </div>
+                        <div class="p-3 bg-rose-50 text-rose-600 rounded-lg"><i data-lucide="alert-triangle"></i></div>
+                    </div>
+                </div>
+
+                <!-- Grafik -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <h3 class="text-sm font-semibold text-slate-600 mb-4">Distribusi Status Pengobatan</h3>
+                        <div class="h-60 flex justify-center">
+                            <canvas id="statusChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                        <h3 class="text-sm font-semibold text-slate-600 mb-4">Pasien Berdasarkan Kategori TBC</h3>
+                        <div class="h-60 flex justify-center">
+                            <canvas id="kategoriChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PENGINPUTAN TERDUGA TBC -->
+            <section class="bg-indigo-50 p-5 rounded-xl border border-indigo-100 shadow-sm">
+                <h2 class="text-md font-bold text-indigo-800 mb-4 flex items-center gap-2">
+                    <i data-lucide="search-check" class="w-5 h-5"></i> Registrasi & Data Terduga TBC (Suspek)
+                </h2>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Form Input Terduga -->
+                    <form id="terdugaForm" class="lg:col-span-1 space-y-3 bg-white p-4 rounded-lg shadow-sm border border-indigo-100">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">NIK Terduga</label>
+                            <input type="text" id="t_nik" required placeholder="3512xxxxxxxxxxxx" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap</label>
+                            <input type="text" id="t_nama" required placeholder="Nama Terduga" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Usia (Thn)</label>
+                                <input type="number" id="t_usia" required class="w-full text-sm p-2 border border-slate-300 rounded-md">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kelamin</label>
+                                <select id="t_jk" class="w-full text-sm p-2 border border-slate-300 rounded-md">
+                                    <option value="L">Laki-laki</option>
+                                    <option value="P">Perempuan</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Alamat Lengkap</label>
+                            <input type="text" id="t_alamat" required placeholder="Alamat Terduga..." class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Gejala Utama</label>
+                            <input type="text" id="t_gejala" required placeholder="Batuk > 2 minggu, keringat malam..." class="w-full text-sm p-2 border border-slate-300 rounded-md">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-medium text-slate-600 mb-1">Jadwal TCM</label>
+                                <input type="date" id="t_tglTes" required class="w-full text-sm p-2 border border-slate-300 rounded-md">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-medium text-slate-600 mb-1">Tes Mikroskopik</label>
+                                <select id="t_mikroskopik" class="w-full text-sm p-2 border border-slate-300 rounded-md">
+                                    <option value="Belum Diperiksa">Belum Diperiksa</option>
+                                    <option value="BTA Positif (+)">BTA Positif (+)</option>
+                                    <option value="BTA Negatif (-)">BTA Negatif (-)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 rounded-md shadow transition">
+                            Simpan Terduga TBC
+                        </button>
+                    </form>
+
+                    <!-- Tabel Terduga -->
+                    <div class="lg:col-span-2 bg-white p-4 rounded-lg shadow-sm border border-indigo-100 overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-indigo-100 text-indigo-800 border-b border-indigo-200">
+                                    <th class="p-2.5">Data Terduga</th>
+                                    <th class="p-2.5">Gejala</th>
+                                    <th class="p-2.5">Data Pemeriksaan</th>
+                                    <th class="p-2.5">Status Tes TCM</th>
+                                    <th class="p-2.5 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="terdugaTableBody" class="divide-y divide-slate-100">
+                                <!-- Injected by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <hr class="border-slate-300">
+
+            <!-- FORM INPUT & TABEL DATA PASIEN TERKONFIRMASI -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Form Input Pasien Baru -->
+                <section class="lg:col-span-1 bg-white p-5 rounded-xl shadow-sm border border-slate-200" id="formPasienPositif">
+                    <h2 class="text-md font-semibold text-slate-700 mb-4 flex items-center gap-2">
+                        <i data-lucide="user-plus" class="w-5 h-5 text-teal-600"></i> Registrasi Pasien TBC (Positif)
+                    </h2>
+                    <form id="patientForm" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">NIK Pasien</label>
+                            <input type="text" id="nik" required placeholder="3512xxxxxxxxxxxx" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap</label>
+                            <input type="text" id="nama" required placeholder="Nama Pasien" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Usia (Thn)</label>
+                                <input type="number" id="usia" required placeholder="45" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Jenis Kelamin</label>
+                                <select id="jk" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                                    <option value="L">Laki-laki</option>
+                                    <option value="P">Perempuan</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Berat Badan (Kg)</label>
+                                <input type="number" step="0.1" id="bb" required placeholder="52.5" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Jumlah Dosis Obat</label>
+                                <input type="number" id="dosis" required placeholder="3 (Tab/Hari)" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Alamat Lengkap</label>
+                            <input type="text" id="faskes" value="Kec. Sokan, Kab. Melawi, Kalimantan Barat" required class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Kategori TBC</label>
+                            <select id="kategori" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                                <option value="Kategori 1 (Sensitif Obat)">Kategori 1 (Sensitif Obat)</option>
+                                <option value="Kategori 2 (Pengobatan Ulang)">Kategori 2 (Pengobatan Ulang)</option>
+                                <option value="TB-RO (Resistan Obat)">TB-RO (Resistan Obat)</option>
+                                <option value="TB Anak">TB Anak</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Mulai Berobat</label>
+                            <input type="date" id="tglMulai" required class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Fase Pengobatan</label>
+                            <select id="fase" class="w-full text-sm p-2 border border-slate-300 rounded-md focus:ring-2 focus:ring-teal-500">
+                                <option value="Fase Intensif">Fase Intensif (2 Bulan Pertama)</option>
+                                <option value="Fase Lanjutan">Fase Lanjutan</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium py-2 rounded-md shadow transition">
+                            Simpan Data Pasien
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Tabel Data Pasien -->
+                <section class="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                        <h2 class="text-md font-semibold text-slate-700 flex items-center gap-2">
+                            <i data-lucide="table" class="w-5 h-5 text-teal-600"></i> Daftar Pasien TBC (Terkonfirmasi)
+                        </h2>
+                        <input type="text" id="searchInput" onkeyup="renderTable()" placeholder="Cari NIK/Nama..." class="text-sm p-1.5 border border-slate-300 rounded-md w-full sm:w-48">
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                    <th class="p-2.5">Pasien</th>
+                                    <th class="p-2.5">Fisik & Dosis</th>
+                                    <th class="p-2.5">Kategori</th>
+                                    <th class="p-2.5">Fase & Mulai</th>
+                                    <th class="p-2.5">Status</th>
+                                    <th class="p-2.5 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="patientTableBody" class="divide-y divide-slate-100">
+                                <!-- Rows injected by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- MODAL / SECTION KONTROL PENGOBATAN BULANAN PASIEN -->
+            <section id="kontrolSection" class="hidden bg-white p-6 rounded-xl shadow-md border border-teal-200">
+                <div class="flex justify-between items-center border-b pb-3 mb-4">
+                    <div>
+                        <h2 class="text-md font-bold text-teal-800 flex items-center gap-2">
+                            <i data-lucide="calendar-check" class="w-5 h-5"></i> Kontrol Pengobatan Bulanan Pasien
+                        </h2>
+                        <p class="text-xs text-slate-500" id="kontrolPatientInfo">-</p>
+                    </div>
+                    <button onclick="closeKontrol()" class="text-slate-400 hover:text-slate-600 text-sm font-bold bg-slate-100 hover:bg-slate-200 px-3 py-1 rounded-lg">✕ Tutup</button>
+                </div>
+
+                <!-- Form Tambah Catatan Kontrol Bulanan -->
+                <form id="kontrolForm" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                    <input type="hidden" id="kontrolPatientId">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Bulan Ke-</label>
+                        <select id="kontrolBulan" class="w-full text-xs p-2 border border-slate-300 rounded-md">
+                            <option value="1">Bulan 1</option>
+                            <option value="2">Bulan 2</option>
+                            <option value="3">Bulan 3</option>
+                            <option value="4">Bulan 4</option>
+                            <option value="5">Bulan 5</option>
+                            <option value="6">Bulan 6</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Kontrol</label>
+                        <input type="date" id="kontrolTanggal" required class="w-full text-xs p-2 border border-slate-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">BB Saat Kontrol (Kg)</label>
+                        <input type="number" step="0.1" id="kontrolBB" required placeholder="53.0" class="w-full text-xs p-2 border border-slate-300 rounded-md">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hasil Evaluasi BTA</label>
+                        <select id="kontrolBTA" class="w-full text-xs p-2 border border-slate-300 rounded-md">
+                            <option value="Negatif (-)">Negatif (-)</option>
+                            <option value="Positif (+)">Positif (+)</option>
+                            <option value="Belum Periksa">Belum Periksa</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium py-2 rounded-md transition shadow">
+                            + Simpan Kontrol
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Tabel Riwayat Kontrol Bulanan Pasien Ini -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-teal-50 text-teal-900 border-b border-teal-100">
+                                <th class="p-2">Bulan</th>
+                                <th class="p-2">Tanggal Kontrol</th>
+                                <th class="p-2">Berat Badan</th>
+                                <th class="p-2">Hasil Evaluasi Dahak/BTA</th>
+                                <th class="p-2 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kontrolTableBody" class="divide-y divide-slate-100">
+                            <!-- Injected JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- AREA CETAK KARTU PENGOBATAN PASIEN -->
+    <div id="printArea" class="hidden">
+        <div class="max-w-2xl mx-auto border-2 border-slate-800 p-6 bg-white text-slate-900 font-serif">
+            <!-- Header Kartu -->
+            <div class="text-center border-b-2 border-slate-800 pb-4 mb-4">
+                <h2 class="text-xl font-bold uppercase tracking-wide">KARTU BEROBAT PASIEN TBC (TB-01)</h2>
+                <p class="text-sm font-semibold" id="printFaskes">PUSKESMAS KOTA</p>
+                <p class="text-xs text-slate-600">Program Penanggulangan Tuberkulosis Nasional</p>
+            </div>
+
+            <!-- Detail Pasien -->
+            <div class="grid grid-cols-2 gap-4 text-xs mb-6 border-b border-slate-300 pb-4">
+                <div>
+                    <p><span class="font-bold">NIK Pasien:</span> <span id="printNik">-</span></p>
+                    <p><span class="font-bold">Nama Pasien:</span> <span id="printNama">-</span></p>
+                    <p><span class="font-bold">Usia / JK:</span> <span id="printUsiaJk">-</span></p>
+                    <p><span class="font-bold">BB Awal / Dosis:</span> <span id="printBbDosis">-</span></p>
+                </div>
+                <div>
+                    <p><span class="font-bold">Kategori TB:</span> <span id="printKategori">-</span></p>
+                    <p><span class="font-bold">Tgl Mulai Obat:</span> <span id="printTglMulai">-</span></p>
+                    <p><span class="font-bold">Status Saat Ini:</span> <span id="printStatus">-</span></p>
+                </div>
+            </div>
+
+            <!-- Tabel Riwayat Kontrol Bulanan Pasien -->
+            <div class="mb-6">
+                <h3 class="text-xs font-bold uppercase mb-2">Riwayat Kontrol Bulanan & Minum Obat</h3>
+                <table class="w-full border-collapse border border-slate-800 text-[10px] text-center">
+                    <thead>
+                        <tr class="bg-slate-200">
+                            <th class="border border-slate-800 p-1">Bulan Ke-</th>
+                            <th class="border border-slate-800 p-1">Tgl Kontrol</th>
+                            <th class="border border-slate-800 p-1">BB (Kg)</th>
+                            <th class="border border-slate-800 p-1">Hasil BTA</th>
+                            <th class="border border-slate-800 p-1">Paraf Petugas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="printKontrolBody">
+                        <!-- Injected JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footnote & Tanda Tangan -->
+            <div class="flex justify-between items-end text-xs pt-4 border-t border-slate-300">
+                <div>
+                    <p class="font-bold">Catatan Penting:</p>
+                    <p class="text-[10px] text-slate-600">* Bawa kartu ini setiap kali mengambil obat ke Puskesmas.</p>
+                    <p class="text-[10px] text-slate-600">* Obat harus diminum secara teratur tanpa terputus.</p>
+                </div>
+                <div class="text-center w-40">
+                    <p>Petugas TB Puskesmas</p>
+                    <div class="h-12"></div>
+                    <p class="border-t border-slate-800 font-bold">( .................................... )</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logika Utama dengan Sinkronisasi Cloud & Authentikasi Login -->
+    <script>
+        // KREDENSIAL LOGIN
+        const AUTH_USER = "PkmsokanTBC";
+        const AUTH_PASS = "12345pkmsokan";
+
+        // TEMPATKAN URL WEB APP GOOGLE APPS SCRIPT ANDA DI BAWAH INI:
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxS-2K2xDwF5m_LmfwHVo3Px50gCUmjSlUodL_L98DqYu8vN6-nkXp4KS8T8w4stA2p/exec";
+
+        // Data Global
+        let patients = [];
+        let terdugaPatients = [];
+        let statusChartInstance = null;
+        let kategoriChartInstance = null;
+
+        // LOGIKA AUTENTIKASI LOGIN
+        function checkAuth() {
+            const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+            if (isLoggedIn) {
+                document.getElementById('loginSection').classList.add('hidden');
+                document.getElementById('appSection').classList.remove('hidden');
+                updateLiveClock();
+                loadCloudData();
+            } else {
+                document.getElementById('loginSection').classList.remove('hidden');
+                document.getElementById('appSection').classList.add('hidden');
+            }
+            if(window.lucide) lucide.createIcons();
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const u = document.getElementById('loginUsername').value.trim();
+            const p = document.getElementById('loginPassword').value.trim();
+
+            if (u === AUTH_USER && p === AUTH_PASS) {
+                localStorage.setItem('isLoggedIn', 'true');
+                document.getElementById('loginError').classList.add('hidden');
+                checkAuth();
+            } else {
+                document.getElementById('loginError').classList.remove('hidden');
+            }
+        });
+
+        function logout() {
+            if (confirm('Apakah Anda yakin ingin keluar?')) {
+                localStorage.removeItem('isLoggedIn');
+                document.getElementById('loginUsername').value = '';
+                document.getElementById('loginPassword').value = '';
+                checkAuth();
+            }
+        }
+
+        // Indikator Loading Sinkronisasi Data
+        function showLoading(status) {
+            let loader = document.getElementById('syncLoader');
+            if(!loader) {
+                loader = document.createElement('div');
+                loader.id = 'syncLoader';
+                loader.className = 'fixed bottom-4 right-4 bg-teal-800 text-white text-xs px-4 py-2 rounded-lg shadow-lg z-50 flex items-center gap-2';
+                document.body.appendChild(loader);
+            }
+            loader.innerHTML = status ? `<i data-lucide="refresh-cw" class="w-4 h-4 animate-spin"></i> Menyinkronkan Data...` : `<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i> Tersinkronisasi`;
+            if(window.lucide) lucide.createIcons();
+            if(!status) setTimeout(() => loader.remove(), 2000);
+        }
+
+        // Ambil Data Online dari Google Sheets
+        async function loadCloudData() {
+            showLoading(true);
+            try {
+                const res = await fetch(SCRIPT_URL);
+                const data = await res.json();
+                patients = data.patients || [];
+                terdugaPatients = data.terdugaPatients || [];
+                
+                renderTerdugaTable();
+                renderTable();
+                updateDashboard();
+            } catch (err) {
+                console.error("Gagal mengambil data:", err);
+                alert("Gagal mengambil data online. Pastikan URL SCRIPT_URL sudah diisi dengan benar.");
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // Simpan Data Online ke Google Sheets
+        async function saveAllData() {
+            showLoading(true);
+            try {
+                await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ patients, terdugaPatients })
+                });
+                renderTerdugaTable();
+                renderTable();
+                updateDashboard();
+            } catch (err) {
+                console.error("Gagal menyimpan data:", err);
+                alert("Gagal menyimpan data ke cloud!");
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function saveTerdugaData() { saveAllData(); }
+        function saveData() { saveAllData(); }
+
+        // Jam & Tanggal Realtime di Kiri Atas Navbar
+        function updateLiveClock() {
+            const now = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+            const dateStr = now.toLocaleDateString('id-ID', options);
+            const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const clockEl = document.getElementById('liveClock');
+            if (clockEl) clockEl.innerText = `${dateStr} | ${timeStr} WIB`;
+        }
+        setInterval(updateLiveClock, 1000);
+
+        // Set default Tanggal
+        document.getElementById('tglMulai').value = new Date().toISOString().substring(0, 10);
+        document.getElementById('t_tglTes').value = new Date().toISOString().substring(0, 10);
+
+        // LOGIKA TERDUGA TBC
+        document.getElementById('terdugaForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const newTerduga = {
+                id: Date.now(),
+                nik: document.getElementById('t_nik').value,
+                nama: document.getElementById('t_nama').value,
+                usia: document.getElementById('t_usia').value,
+                jk: document.getElementById('t_jk').value,
+                alamat: document.getElementById('t_alamat').value,
+                gejala: document.getElementById('t_gejala').value,
+                tglTes: document.getElementById('t_tglTes').value,
+                mikroskopik: document.getElementById('t_mikroskopik').value,
+                statusTes: 'Menunggu Hasil TCM'
+            };
+            terdugaPatients.push(newTerduga);
+            saveTerdugaData();
+            this.reset();
+            document.getElementById('t_tglTes').value = new Date().toISOString().substring(0, 10);
+            document.getElementById('t_mikroskopik').value = "Belum Diperiksa";
+        });
+
+        function updateStatusTerduga(id, val) {
+            terdugaPatients = terdugaPatients.map(t => t.id === id ? {...t, statusTes: val} : t);
+            saveTerdugaData();
+        }
+
+        function deleteTerduga(id) {
+            if(confirm('Hapus data terduga ini?')) {
+                terdugaPatients = terdugaPatients.filter(t => t.id !== id);
+                saveTerdugaData();
+            }
+        }
+
+        function pindahKePositif(id) {
+            const t = terdugaPatients.find(item => item.id === id);
+            if(t) {
+                document.getElementById('nik').value = t.nik;
+                document.getElementById('nama').value = t.nama;
+                document.getElementById('usia').value = t.usia;
+                document.getElementById('jk').value = t.jk;
+                document.getElementById('faskes').value = t.alamat;
+                
+                alert('Data terduga berhasil disalin ke form Registrasi Pasien Positif. Silakan scroll ke bawah untuk melengkapi Berat Badan & Dosis.');
+                document.getElementById('formPasienPositif').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function renderTerdugaTable() {
+            const tbody = document.getElementById('terdugaTableBody');
+            tbody.innerHTML = '';
+            if(terdugaPatients.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-slate-400">Belum ada data terduga.</td></tr>`;
+                return;
+            }
+            terdugaPatients.forEach(t => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-indigo-50 transition";
+                
+                let microColor = t.mikroskopik.includes('+') ? 'text-rose-600 font-bold' : 'text-slate-600';
+
+                tr.innerHTML = `
+                    <td class="p-2.5">
+                        <div class="font-medium text-slate-800">${t.nama}</div>
+                        <div class="text-[10px] text-slate-500">NIK: ${t.nik} | ${t.usia} Th (${t.jk})</div>
+                        <div class="text-[10px] text-slate-500 mt-1 flex items-start gap-1">
+                            <i data-lucide="map-pin" class="w-3 h-3 mt-0.5"></i> <span class="leading-tight">${t.alamat || '-'}</span>
+                        </div>
+                    </td>
+                    <td class="p-2.5 text-slate-600 text-[11px]">${t.gejala}</td>
+                    <td class="p-2.5 text-[11px]">
+                        <div class="text-slate-600 mb-1">TCM: <span class="font-medium">${t.tglTes}</span></div>
+                        <div class="${microColor}">Mikro: ${t.mikroskopik || 'Belum Diperiksa'}</div>
+                    </td>
+                    <td class="p-2.5">
+                        <select onchange="updateStatusTerduga(${t.id}, this.value)" class="text-[10px] border border-slate-300 rounded p-1 w-full max-w-[120px]">
+                            <option value="Menunggu Hasil TCM" ${t.statusTes === 'Menunggu Hasil TCM' ? 'selected' : ''}>Menunggu Hasil TCM</option>
+                            <option value="Negatif" ${t.statusTes === 'Negatif' ? 'selected' : ''}>Hasil Negatif</option>
+                            <option value="Positif" ${t.statusTes === 'Positif' ? 'selected' : ''}>Hasil Positif TBC</option>
+                        </select>
+                    </td>
+                    <td class="p-2.5 text-center">
+                        <button onclick="pindahKePositif(${t.id})" title="Jadikan Pasien Positif" class="bg-indigo-100 text-indigo-700 hover:bg-indigo-200 p-1 mb-1 rounded text-[10px] w-full border border-indigo-200 font-semibold">Terkonfirmasi</button>
+                        <button onclick="deleteTerduga(${t.id})" class="text-rose-500 hover:text-rose-700 text-[10px]">Hapus</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            if(window.lucide) lucide.createIcons();
+        }
+
+        // Submit Form Pasien Baru
+        document.getElementById('patientForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const newPatient = {
+                id: Date.now(),
+                nik: document.getElementById('nik').value,
+                nama: document.getElementById('nama').value,
+                usia: document.getElementById('usia').value,
+                jk: document.getElementById('jk').value,
+                bb: document.getElementById('bb').value,
+                dosis: document.getElementById('dosis').value,
+                faskes: document.getElementById('faskes').value,
+                kategori: document.getElementById('kategori').value,
+                tglMulai: document.getElementById('tglMulai').value,
+                fase: document.getElementById('fase').value,
+                status: 'Aktif',
+                kontrols: []
+            };
+            patients.push(newPatient);
+            saveData();
+            this.reset();
+            document.getElementById('tglMulai').value = new Date().toISOString().substring(0, 10);
+            document.getElementById('faskes').value = "Kec. Sokan, Kab. Melawi, Kalimantan Barat";
+        });
+
+        function updateStatus(id, newStatus) {
+            patients = patients.map(p => p.id === id ? {...p, status: newStatus} : p);
+            saveData();
+        }
+
+        function deletePatient(id) {
+            if(confirm('Apakah Anda yakin ingin menghapus data pasien ini?')) {
+                patients = patients.filter(p => p.id !== id);
+                saveData();
+                closeKontrol();
+            }
+        }
+
+        // KONTROL PENGOBATAN BULANAN
+        function openKontrol(patientId) {
+            const p = patients.find(item => item.id === patientId);
+            if(!p) return;
+
+            document.getElementById('kontrolPatientId').value = p.id;
+            document.getElementById('kontrolPatientInfo').innerText = `NIK: ${p.nik} | Nama: ${p.nama} | BB Awal: ${p.bb} Kg | Dosis: ${p.dosis} Tab/Hari`;
+            document.getElementById('kontrolTanggal').value = new Date().toISOString().substring(0, 10);
+            document.getElementById('kontrolSection').classList.remove('hidden');
+
+            renderKontrolTable(p);
+            window.scrollTo({ top: document.getElementById('kontrolSection').offsetTop - 20, behavior: 'smooth' });
+        }
+
+        function closeKontrol() {
+            document.getElementById('kontrolSection').classList.add('hidden');
+        }
+
+        document.getElementById('kontrolForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pId = parseInt(document.getElementById('kontrolPatientId').value);
+            const p = patients.find(item => item.id === pId);
+            
+            if(!p) return;
+            if(!p.kontrols) p.kontrols = [];
+
+            const newKontrol = {
+                id: Date.now(),
+                bulan: document.getElementById('kontrolBulan').value,
+                tanggal: document.getElementById('kontrolTanggal').value,
+                bb: document.getElementById('kontrolBB').value,
+                bta: document.getElementById('kontrolBTA').value
+            };
+
+            p.kontrols.push(newKontrol);
+            saveData();
+            renderKontrolTable(p);
+            this.reset();
+            document.getElementById('kontrolTanggal').value = new Date().toISOString().substring(0, 10);
+        });
+
+        function deleteKontrolItem(pId, kontrolId) {
+            const p = patients.find(item => item.id === pId);
+            if(p && p.kontrols) {
+                p.kontrols = p.kontrols.filter(k => k.id !== kontrolId);
+                saveData();
+                renderKontrolTable(p);
+            }
+        }
+
+        function renderKontrolTable(p) {
+            const tbody = document.getElementById('kontrolTableBody');
+            tbody.innerHTML = '';
+
+            if(!p.kontrols || p.kontrols.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-slate-400">Belum ada catatan kontrol bulanan.</td></tr>`;
+                return;
+            }
+
+            p.kontrols.sort((a,b) => a.bulan - b.bulan).forEach(k => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-2 font-bold text-teal-800">Bulan ${k.bulan}</td>
+                    <td class="p-2 text-slate-600">${k.tanggal}</td>
+                    <td class="p-2 text-slate-800 font-medium">${k.bb} Kg</td>
+                    <td class="p-2">${k.bta === 'Negatif (-)' ? '<span class="text-emerald-600 font-semibold">Negatif (-)</span>' : '<span class="text-rose-600 font-semibold">'+k.bta+'</span>'}</td>
+                    <td class="p-2 text-center">
+                        <button onclick="deleteKontrolItem(${p.id}, ${k.id})" class="text-rose-500 hover:text-rose-700 text-xs">Hapus</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Cetak Kartu Berobat Pasien
+        function printCard(id) {
+            const p = patients.find(item => item.id === id);
+            if(!p) return;
+
+            document.getElementById('printNik').innerText = p.nik;
+            document.getElementById('printNama').innerText = p.nama;
+            document.getElementById('printUsiaJk').innerText = `${p.usia} Tahun / ${p.jk === 'L' ? 'Laki-laki' : 'Perempuan'}`;
+            document.getElementById('printBbDosis').innerText = `${p.bb || '-'} Kg / ${p.dosis || '-'} Tab/Hari`;
+            document.getElementById('printKategori').innerText = p.kategori;
+            document.getElementById('printTglMulai').innerText = p.tglMulai;
+            document.getElementById('printStatus').innerText = p.status;
+            document.getElementById('printFaskes').innerText = p.faskes.toUpperCase();
+
+            const printBody = document.getElementById('printKontrolBody');
+            printBody.innerHTML = '';
+            for(let i=1; i<=6; i++) {
+                const k = p.kontrols ? p.kontrols.find(item => parseInt(item.bulan) === i) : null;
+                printBody.innerHTML += `
+                    <tr>
+                        <td class="border border-slate-800 p-1.5 font-bold">Bulan ${i}</td>
+                        <td class="border border-slate-800 p-1">${k ? k.tanggal : '-'}</td>
+                        <td class="border border-slate-800 p-1">${k ? k.bb + ' Kg' : '-'}</td>
+                        <td class="border border-slate-800 p-1">${k ? k.bta : '-'}</td>
+                        <td class="border border-slate-800 p-1">${k ? '✓' : ''}</td>
+                    </tr>
+                `;
+            }
+
+            const printArea = document.getElementById('printArea');
+            printArea.classList.remove('hidden');
+            window.print();
+            printArea.classList.add('hidden');
+        }
+
+        // Ekspor Laporan Bulanan ke Excel
+        function exportMonthlyReport() {
+            if(patients.length === 0 && terdugaPatients.length === 0) {
+                alert('Belum ada data pasien atau terduga untuk diekspor!');
+                return;
+            }
+
+            const workbook = XLSX.utils.book_new();
+
+            const exportData = patients.map((p, index) => ({
+                'No': index + 1,
+                'NIK Pasien': p.nik,
+                'Nama Pasien': p.nama,
+                'Usia': p.usia,
+                'Jenis Kelamin': p.jk === 'L' ? 'Laki-laki' : 'Perempuan',
+                'Alamat / Faskes': p.faskes,
+                'Berat Badan (Kg)': p.bb || '-',
+                'Dosis Obat (Tab/Hari)': p.dosis || '-',
+                'Kategori TBC': p.kategori,
+                'Tanggal Mulai Berobat': p.tglMulai,
+                'Fase Pengobatan': p.fase,
+                'Status Pengobatan': p.status,
+                'Jumlah Kontrol Bulanan': p.kontrols ? p.kontrols.length : 0
+            }));
+            const wsPasien = XLSX.utils.json_to_sheet(exportData);
+            XLSX.utils.book_append_sheet(workbook, wsPasien, "Pasien TBC Positif");
+
+            if(terdugaPatients.length > 0) {
+                const exportTerduga = terdugaPatients.map((t, index) => ({
+                    'No': index + 1,
+                    'NIK Terduga': t.nik,
+                    'Nama Terduga': t.nama,
+                    'Usia': t.usia,
+                    'Jenis Kelamin': t.jk === 'L' ? 'Laki-laki' : 'Perempuan',
+                    'Alamat': t.alamat || '-',
+                    'Gejala Utama': t.gejala,
+                    'Tanggal Tes TCM': t.tglTes,
+                    'Pemeriksaan Mikroskopik': t.mikroskopik || 'Belum Diperiksa',
+                    'Status Tes TCM': t.statusTes
+                }));
+                const wsTerduga = XLSX.utils.json_to_sheet(exportTerduga);
+                XLSX.utils.book_append_sheet(workbook, wsTerduga, "Terduga TBC");
+            }
+
+            const date = new Date();
+            const fileName = `Laporan_TBC_Puskesmas_${date.getFullYear()}_${date.getMonth()+1}.xlsx`;
+            XLSX.writeFile(workbook, fileName);
+        }
+
+        // Render Tabel Pasien Utama
+        function renderTable() {
+            const tbody = document.getElementById('patientTableBody');
+            const keyword = document.getElementById('searchInput').value.toLowerCase();
+            tbody.innerHTML = '';
+
+            const filtered = patients.filter(p => 
+                p.nama.toLowerCase().includes(keyword) || p.nik.includes(keyword)
+            );
+
+            if(filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-slate-400">Belum ada data pasien.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+
+                let statusBadge = '';
+                if(p.status === 'Aktif') statusBadge = '<span class="bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full text-[10px] font-medium">Aktif Berobat</span>';
+                else if(p.status === 'Sembuh') statusBadge = '<span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-[10px] font-medium">Sembuh/Lengkap</span>';
+                else statusBadge = '<span class="bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full text-[10px] font-medium">Putus Obat</span>';
+
+                tr.innerHTML = `
+                    <td class="p-2.5">
+                        <div class="font-medium text-slate-800">${p.nama}</div>
+                        <div class="text-[10px] text-slate-400">NIK: ${p.nik} | ${p.usia} Th (${p.jk})</div>
+                    </td>
+                    <td class="p-2.5 text-slate-600">
+                        <div>BB: <span class="font-semibold text-slate-800">${p.bb || '-'} Kg</span></div>
+                        <div class="text-[10px] text-teal-700 font-semibold">${p.dosis || '-'} Tab / Hari</div>
+                    </td>
+                    <td class="p-2.5 text-slate-600">
+                        <div>${p.kategori}</div>
+                        <div class="text-[10px] text-slate-400 line-clamp-1" title="${p.faskes}">${p.faskes}</div>
+                    </td>
+                    <td class="p-2.5 text-slate-600">
+                        <div>${p.fase}</div>
+                        <div class="text-[10px] text-slate-400">Mulai: ${p.tglMulai}</div>
+                    </td>
+                    <td class="p-2.5">${statusBadge}</td>
+                    <td class="p-2.5 text-center">
+                        <div class="flex items-center justify-center gap-1 mb-1">
+                            <select onchange="updateStatus(${p.id}, this.value)" class="text-[11px] border border-slate-200 rounded p-1 bg-white focus:outline-none">
+                                <option value="Aktif" ${p.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
+                                <option value="Sembuh" ${p.status === 'Sembuh' ? 'selected' : ''}>Sembuh</option>
+                                <option value="Putus Obat" ${p.status === 'Putus Obat' ? 'selected' : ''}>Putus Obat</option>
+                            </select>
+                            <button onclick="openKontrol(${p.id})" title="Kontrol Bulanan" class="bg-blue-50 text-blue-600 hover:bg-blue-100 p-1 rounded border border-blue-200">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="printCard(${p.id})" title="Cetak Kartu Berobat" class="bg-teal-50 text-teal-600 hover:bg-teal-100 p-1 rounded border border-teal-200">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <button onclick="deletePatient(${p.id})" class="text-rose-500 hover:text-rose-700 text-[10px] block mx-auto">Hapus</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            if(window.lucide) lucide.createIcons();
+        }
+
+        // Dashboard Stats & Charts
+        function updateDashboard() {
+            const terduga = terdugaPatients.length;
+            const total = patients.length;
+            const aktif = patients.filter(p => p.status === 'Aktif').length;
+            const sembuh = patients.filter(p => p.status === 'Sembuh').length;
+            const putus = patients.filter(p => p.status === 'Putus Obat').length;
+
+            document.getElementById('statTerduga').innerText = terduga;
+            document.getElementById('statTotal').innerText = total;
+            document.getElementById('statAktif').innerText = aktif;
+            document.getElementById('statSembuh').innerText = sembuh;
+            document.getElementById('statPutus').innerText = putus;
+
+            // Chart Status
+            const statusCtx = document.getElementById('statusChart').getContext('2d');
+            if(statusChartInstance) statusChartInstance.destroy();
+
+            statusChartInstance = new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Aktif Berobat', 'Sembuh / Lengkap', 'Putus Obat'],
+                    datasets: [{
+                        data: [aktif, sembuh, putus],
+                        backgroundColor: ['#f59e0b', '#10b981', '#f43f5e']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            // Count per Kategori
+            const katCount = {
+                'Kategori 1': patients.filter(p => p.kategori.includes('Kategori 1')).length,
+                'Kategori 2': patients.filter(p => p.kategori.includes('Kategori 2')).length,
+                'TB-RO': patients.filter(p => p.kategori.includes('TB-RO')).length,
+                'TB Anak': patients.filter(p => p.kategori.includes('TB Anak')).length,
+            };
+
+            const kategoriCtx = document.getElementById('kategoriChart').getContext('2d');
+            if(kategoriChartInstance) kategoriChartInstance.destroy();
+
+            kategoriChartInstance = new Chart(kategoriCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(katCount),
+                    datasets: [{
+                        label: 'Jumlah Pasien',
+                        data: Object.values(katCount),
+                        backgroundColor: '#0d9488'
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        window.onload = function() {
+            checkAuth();
+        };
+    </script>
+</body>
+</html>
